@@ -48,9 +48,17 @@ struct BearScene: View {
         motion == .sleeping ? [0, 0.34, 3.3] : [0, 0.695, 2.6]
     }
 
-    /// Degrees about the vertical, as a quaternion.
+    /// Turn the bear so its nose points at `degrees` on screen — zero being up the screen,
+    /// increasing clockwise, the same convention `HeadingCone` and every bearing here uses.
+    ///
+    /// The conversion is not the identity and it is not an offset. RealityKit rotates about
+    /// +Y by the right-hand rule, which with the camera in front of the model runs *anti*
+    /// clockwise on screen; and the model faces the viewer at zero rather than away. Both have
+    /// to be undone, which is what `180 - degrees` does — and getting it wrong by using an
+    /// offset instead is correct at exactly two angles and wrong by twice the angle at all the
+    /// others, which looks like the bear turning against the thing it is meant to follow.
     static func spin(_ degrees: Double) -> simd_quatf {
-        simd_quatf(angle: Float(degrees * .pi / 180), axis: [0, 1, 0])
+        simd_quatf(angle: Float((180 - degrees) * .pi / 180), axis: [0, 1, 0])
     }
 
     var body: some View {

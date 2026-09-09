@@ -800,7 +800,13 @@ struct MapScreen: View {
         // be pushed in -- the catch list has not moved and would not re-run the line above.
         .onChange(of: me.first?.frozenDays) { _, _ in refreshProgress() }
         .onChange(of: me.first?.awardedXP) { _, _ in refreshProgress() }
-        .onChange(of: course) { _, heading in
+        // `initial: true`, so a forced course turns the camera too.
+        //
+        // Without it `-walk` produced a bear facing its heading on a map still pointing north,
+        // which is a state real walking never reaches — and made the bear and its cone look
+        // like they disagreed when they were both correct and the map was the odd one out.
+        // A constant never "changes", so an `onChange` on one fires exactly never.
+        .onChange(of: course, initial: true) { _, heading in
             if heading != nil { stir() }
             camera.follow(course: heading)
         }

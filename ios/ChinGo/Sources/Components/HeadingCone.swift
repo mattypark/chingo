@@ -72,18 +72,26 @@ private struct Wedge: Shape {
         let half = (spread / 2) * .pi / 180
         let reach = rect.height
 
+        // Swept as an explicit polyline rather than with `addArc`.
+        //
+        // `addArc`'s `clockwise` flag is expressed in SwiftUI's flipped coordinate space,
+        // where y grows downward — so the sense of it is the opposite of the one anybody
+        // reasons with, and getting it wrong does not draw a broken shape. It draws the
+        // *complement*: the long way round the circle, which is a wedge pointing exactly
+        // backwards. All four test angles were reversed and every one of them still looked
+        // like a perfectly good cone.
+        //
+        // Sixteen segments is smooth at any size this is drawn and leaves nothing to a flag.
+        let steps = 16
         var path = Path()
         path.move(to: apex)
-        // Swept as an arc rather than closed with a straight line, so the far end of the beam
-        // is a constant distance from the bear. A flat end is further away at the corners than
-        // in the middle, which reads as a triangle rather than as a cone of light.
-        path.addArc(
-            center: apex,
-            radius: reach,
-            startAngle: .radians(-.pi / 2 - half),
-            endAngle: .radians(-.pi / 2 + half),
-            clockwise: false
-        )
+        for step in 0...steps {
+            let angle = -.pi / 2 - half + (2 * half) * Double(step) / Double(steps)
+            path.addLine(to: CGPoint(
+                x: apex.x + CGFloat(cos(angle)) * reach,
+                y: apex.y + CGFloat(sin(angle)) * reach
+            ))
+        }
         path.closeSubpath()
         return path
     }

@@ -89,28 +89,6 @@ struct PlayerPuck: View {
     /// what the eye actually sees. Nil heading holds it facing the viewer rather than snapping
     /// to north: standing still and being stared at by the back of your own bear is worse than
     /// a bear that has not committed to a direction.
-    private var worldFacing: Double {
-        // The way you last walked, held.
-        //
-        // This has been wrong twice in opposite directions. It returned zero when standing
-        // still, which is "face the camera" -- so the bear turned with the view and could
-        // never be walked round. Then it fell back to north, which is worse in motion: stop
-        // walking east and the bear swings to face north for no reason anybody watching could
-        // name.
-        //
-        // `course` is only published above a walking threshold, so it drops to nil every time
-        // you stand still. Holding the last one means the bear stays pointed where it was
-        // going, which is what a body does -- you do not rotate to true north when you stop.
-        //
-        // The 180 is the difference between "which way is the bear pointing in the world" and
-        // "which way is it pointing on this screen". The model faces the camera at zero, and
-        // the camera follows your course — so walking with the map lined up behind you left
-        // the bear facing straight back at you while it walked away, which is the one pose a
-        // walk cycle cannot survive. Half a turn puts its back to you when you are both going
-        // the same way, and shows you its profile the moment you turn the map.
-        screenFacing + 180
-    }
-
     /// What the bear is doing. Walking beats dozing beats standing about.
     private var motion: BearMotion {
         if phase != nil { return .walking }
@@ -169,7 +147,7 @@ struct PlayerPuck: View {
                 BearScene(
                     accent: accent,
                     motion: motion,
-                    facing: worldFacing
+                    facing: screenFacing
                 )
                 // No lift. The scene now frames the bear with its feet on the bottom edge, so
                 // any offset here puts it back in the air above its own shadow.
