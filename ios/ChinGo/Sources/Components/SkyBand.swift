@@ -121,32 +121,46 @@ struct SkyBand: View {
     // MARK: The sun
 
     /// A soft disc with a halo, sized so it reads as the sun rather than as a light.
+    ///
+    /// **The halo takes the sky's own colour and the core stays white.** It used to be one
+    /// fixed warm cream at both ends, which is right at noon and wrong at the hour anybody
+    /// actually sees it: against a pink sunset a cream halo is a separate object sitting in
+    /// front of the sky rather than the source the sky is coloured by. Borrowing `band.low` --
+    /// the same colour the horizon is already being painted -- makes the glow continuous with
+    /// the gradient, and keeping the core near-white is what still reads as *the sun* rather
+    /// than as a bright patch.
     private var sunDisc: some View {
-        ZStack {
+        let band = Sky.band(atAltitude: sun.altitude)
+
+        return ZStack {
             Circle()
                 .fill(
                     RadialGradient(
-                        colors: [Self.glare.opacity(0.78), Self.glare.opacity(0)],
+                        colors: [
+                            Self.core.opacity(0.85),
+                            band.low.opacity(0.62),
+                            band.low.opacity(0),
+                        ],
                         center: .center,
-                        startRadius: 10,
-                        endRadius: 104
+                        startRadius: 12,
+                        endRadius: 150
                     )
                 )
-                .frame(width: 208, height: 208)
+                .frame(width: 300, height: 300)
 
             Circle()
-                .fill(Self.glare)
-                .frame(width: 54, height: 54)
-                .blur(radius: 7)
+                .fill(Self.core)
+                .frame(width: 72, height: 72)
+                .blur(radius: 9)
         }
         // Fades out as it climbs. A disc pinned in a midday sky is a decal; near the horizon,
         // which is the only place the camera can see anyway, it is the sun.
         .opacity(discOpacity)
     }
 
-    /// Warm white. Not the accent: the sun is the one thing on screen that belongs to the
+    /// Near-white. Not the accent: the sun is the one thing on screen that belongs to the
     /// world rather than to the player, and tinting it their colour would say otherwise.
-    private static let glare = Color(hex: 0xFFF0C8)
+    private static let core = Color(hex: 0xFFF8E4)
 
     private var discOpacity: Double {
         // Full through golden hour, gone by the time it is properly up or properly down.
@@ -172,8 +186,16 @@ struct SkyBand: View {
         guard abs(offset) <= 75 else { return nil }
 
         let x = size.width * (0.5 + offset / 150)
-        // Altitude lifts it off the horizon. Compressed for the same reason as the arc.
-        let y = size.height * ((Self.horizon(atPitch: pitch) ?? 0) - CGFloat(sun.altitude) * 0.007)
+        // Altitude lifts it off the horizon, and a constant lift keeps it off the line even
+        // at zero.
+        //
+        // Without the constant, a sun at altitude zero sits *exactly on* the horizon -- which
+        // is where it physically is, and which draws it half-buried in the map with only the
+        // top of the glow showing. The whole point of the compressed arc above is that this
+        // sky is legible rather than surveyed; the same applies vertically. 0.018 is a little
+        // over a disc's radius, so sunset clears the ground and still looks like sunset.
+        let horizon = Self.horizon(atPitch: pitch) ?? 0
+        let y = size.height * (horizon - 0.018 - CGFloat(sun.altitude) * 0.011)
         return CGPoint(x: x, y: y)
     }
 

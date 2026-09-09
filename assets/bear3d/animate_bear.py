@@ -51,6 +51,9 @@ def key(obj, frame, poses):
         if "loc" in values:
             bone.location = values["loc"]
             bone.keyframe_insert("location", frame=frame)
+        if "scale" in values:
+            bone.scale = values["scale"]
+            bone.keyframe_insert("scale", frame=frame)
 
 
 def curves(obj):
@@ -157,24 +160,57 @@ def idle(obj):
 
 
 def sleep(obj):
-    """Away, not sad.
+    """Lying down, eyes shut, breathing.
 
-    The distinction is the whole of `NEXT-STREAK-AND-PET.md`: Finch's bird goes off on its own
-    adventures while you are gone and is pleased to see you back, and copying the moping is how
-    a companion becomes a debt. So this is a slow deep breath with the head tipped and the ears
-    dropped — asleep, which is a thing a bear does, rather than drooping, which is a thing a
-    bear does *at* you.
+    Away, not sad. The distinction is the whole of `NEXT-STREAK-AND-PET.md`: Finch's bird goes
+    off on its own adventures while you are gone and is pleased to see you back, and copying
+    the moping is how a companion becomes a debt. A bear asleep on the pavement is doing
+    something; a bear standing up looking miserable is doing it *at* you.
+
+    It goes down rather than starting down. The first eight frames are the settle — sitting
+    back, tipping over, the head coming to rest — and everything after that is one slow breath
+    on a loop. Dropped straight into the pose, the bear teleports into sleep the moment you
+    stop moving, which reads as a bug rather than as dozing off.
     """
-    for frame, breath in ((1, 0), (60, 0.018), (120, 0)):
-        key(obj, frame, {
-            "spine": {"rot": (-2, 0, 0), "loc": (0, breath, 0)},
-            "head":  {"rot": (14, 0, 8)},
-            "ear.L": {"rot": (18, 0, 0)},
-            "ear.R": {"rot": (16, 0, 0)},
-            "arm.L": {"rot": (-8, 0, 0)},
-            "arm.R": {"rot": (-8, 0, 0)},
-        })
-    return 1, 120
+    # Standing.
+    key(obj, 1, {
+        "hips": {"rot": (0, 0, 0), "loc": (0, 0, 0)},
+        "spine": {"rot": (0, 0, 0)},
+        "head": {"rot": (0, 0, 0)},
+        "eyes": {"scale": (1, 1, 1)},
+        "arm.L": {"rot": (0, 0, 0)}, "arm.R": {"rot": (0, 0, 0)},
+        "leg.L": {"rot": (0, 0, 0)}, "leg.R": {"rot": (0, 0, 0)},
+        "ear.L": {"rot": (0, 0, 0)}, "ear.R": {"rot": (0, 0, 0)},
+    })
+
+    # Down on the ground, tipped onto one side, curled.
+    lying = {
+        # `hips` runs up the body, so its local Y is the world vertical: sinking is negative,
+        # and the roll is what puts the bear on its side rather than face down.
+        # Sunk by about the difference between standing hip height and lying body radius,
+        # and no more. At -0.34 the bear went through the pavement -- which is what happens
+        # when you pick the number by how far it *feels* like a bear should drop rather than
+        # by where its body actually ends up once it is on its side.
+        "hips": {"rot": (-56, 0, 26), "loc": (0, -0.115, 0)},
+        "spine": {"rot": (10, 0, -8)},
+        # Chin tucked, head rolled onto the ground rather than held up.
+        "head": {"rot": (18, 0, 20)},
+        # Shut. Scaled flat rather than swapped for a closed drawing -- one bone, and the
+        # squash is what a closed cartoon eye actually is.
+        "eyes": {"scale": (1, 1, 0.06)},
+        "arm.L": {"rot": (-34, 0, -26)}, "arm.R": {"rot": (-30, 0, 22)},
+        "leg.L": {"rot": (48, 0, 0)}, "leg.R": {"rot": (40, 0, 0)},
+        "ear.L": {"rot": (16, 0, 0)}, "ear.R": {"rot": (13, 0, 0)},
+    }
+    key(obj, 26, lying)
+
+    # And then breathing, slowly, for as long as you are away.
+    for frame, swell in ((26, 0), (86, 0.020), (146, 0)):
+        pose = dict(lying)
+        pose["spine"] = {"rot": (10 - swell * 90, 0, -8), "loc": (0, swell, 0)}
+        key(obj, frame, pose)
+
+    return 1, 146
 
 
 def hug(obj):
@@ -218,7 +254,7 @@ def catch(obj):
     return 1, 24
 
 
-CLIPS = {"walk": (walk, True), "idle": (idle, True), "sleep": (sleep, True),
+CLIPS = {"walk": (walk, True), "idle": (idle, True), "sleep": (sleep, False),
          "hug": (hug, False), "catch": (catch, False)}
 
 

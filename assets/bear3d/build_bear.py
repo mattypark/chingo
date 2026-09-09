@@ -151,7 +151,7 @@ def blob(name, location, radius, scale=(1, 1, 1), mat=None, rotation=(0, 0, 0)):
     return obj
 
 
-def build_mesh(body_mat, cream_mat, ink_mat, shine_mat):
+def build_mesh(body_mat, cream_mat, ink_mat, eye_mat, shine_mat):
     """Every lump, gathered into three named meshes -- body, cream and ink."""
     parts = []
 
@@ -176,7 +176,7 @@ def build_mesh(body_mat, cream_mat, ink_mat, shine_mat):
         parts.append(blob(f"Paw{tag}", (side * LEG_X, PAW_Y, LEG_Z),
                           LEG_R * 0.66, (1.0, 0.4, 0.85), cream_mat))
         parts.append(blob(f"Eye{tag}", (side * EYE_X, EYE_Y, EYE_Z),
-                          EYE_R, (1.0, 0.6, 1.3), ink_mat))
+                          EYE_R, (1.0, 0.6, 1.3), eye_mat))
         parts.append(blob(f"Shine{tag}",
                           (side * EYE_X + SHINE_DX, EYE_Y + SHINE_DY, EYE_Z + SHINE_DZ),
                           SHINE_R, (1.0, 0.7, 1.0), shine_mat))
@@ -211,6 +211,12 @@ def build_mesh(body_mat, cream_mat, ink_mat, shine_mat):
         # Its own mesh rather than folded into the cream, so the catchlight can stay pure white
         # and slightly glossy while the muzzle and belly stay matte.
         "BearShine": [p for p in parts if p.data.materials and p.data.materials[0] == shine_mat],
+        # The eyes are split off from the rest of the ink so they can be *shut*. Automatic
+        # weights would bind them to the head like everything else on the face, and a head that
+        # can close its eyes is a head with an extra bone in it -- see `eyes` in the armature.
+        # The nose and the mouth stay behind in `BearInk`, because a bear that closes its nose
+        # is a different kind of app.
+        "BearEyes": [p for p in parts if p.data.materials and p.data.materials[0] == eye_mat],
     }
 
     joined = []
@@ -273,6 +279,12 @@ def build_armature(meshes):
              (side * LEG_X, 0, LEG_Z + 0.13),
              (side * LEG_X, 0, 0.0), "hips")
 
+    # One bone for both eyes, sitting where they do. Scaled flat it shuts them, which is the
+    # whole of a cartoon closed eye -- and it is one bone rather than two eyelids because the
+    # two never disagree, and a rig with a control nobody will ever move separately is a rig
+    # with something to get wrong.
+    bone("eyes", (0, EYE_Y, EYE_Z), (0, EYE_Y - 0.06, EYE_Z), "head")
+
     bpy.ops.object.mode_set(mode="OBJECT")
 
     # Automatic weights. The parts barely overlap and the limbs are separate lumps, so the
@@ -283,6 +295,18 @@ def build_armature(meshes):
     rig.select_set(True)
     bpy.context.view_layer.objects.active = rig
     bpy.ops.object.parent_set(type="ARMATURE_AUTO")
+
+    # The eyes and their catchlights belong entirely to `eyes`, not to the head the solver
+    # gave them. Automatic weights are right for everything with volume and wrong for a
+    # feature that has to move independently of the surface it sits on.
+    for mesh in meshes:
+        if mesh.name not in ("BearEyes", "BearShine"):
+            continue
+        for group in list(mesh.vertex_groups):
+            mesh.vertex_groups.remove(group)
+        group = mesh.vertex_groups.new(name="eyes")
+        group.add(range(len(mesh.data.vertices)), 1.0, "REPLACE")
+
     return rig
 
 
@@ -300,8 +324,11 @@ def main():
     # Near-white and glossy. Far enough from berry that the app's colour match cannot mistake
     # it for fur and paint the catchlight the player's accent.
     shine = material("Shine", (0.99, 0.99, 0.99), roughness=0.12)
+    # Same ink, its own material, so the eyes end up in their own mesh and can be driven by
+    # their own bone. Identical values on purpose -- this is a rigging split, not a look.
+    eye = material("Eye", (0.110, 0.102, 0.086), roughness=0.45)
 
-    meshes = build_mesh(body, cream, ink, shine)
+    meshes = build_mesh(body, cream, ink, eye, shine)
     build_armature(meshes)
 
     # Beside this script, not beside the .blend. `bpy.path.abspath("//")` resolves against the
@@ -313,7 +340,8 @@ def main():
     # and is asserted rather than trusted -- renaming it here would ship a bear that quietly
     # stopped taking the player's colour.
     names = sorted(m.name for m in meshes)
-    assert names == ["BearBody", "BearCream", "BearInk", "BearShine"], f"mesh names changed: {names}"
+    assert names == ["BearBody", "BearCream", "BearEyes", "BearInk", "BearShine"], \
+        f"mesh names changed: {names}"
 
     verts = sum(len(m.data.vertices) for m in meshes)
     print(f"BUILT bear.blend  verts={verts}  meshes={names}")

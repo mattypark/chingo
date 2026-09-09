@@ -27,6 +27,11 @@ struct MapScreen: View {
     @State private var catchMenu = false
     @State private var showCatch = false
     @State private var showAlbum = false
+    /// The last time anything happened: a step taken, or a finger on the screen.
+    @State private var lastStirred = Date.now
+    /// Whether the bear has nodded off. See `Self.dozeAfter`.
+    @State private var dozing = false
+
     @State private var showGlobe = false
     /// How far through being drawn the map's own chrome is: gone while the globe is open,
     /// drawn back on the way out. Two pieces, and the home bar is the second so it is the
@@ -95,6 +100,13 @@ struct MapScreen: View {
         let absolute = atan2(dLon, dLat) * 180 / .pi
         return absolute - camera.bearing
     }
+
+    /// How long the app has to sit still before the bear lies down.
+    ///
+    /// Five minutes. Short enough that anybody who leaves the app open on a table sees it,
+    /// long enough that it never happens while somebody is using the thing — a companion that
+    /// falls asleep mid-conversation is not restful, it is rude.
+    private static let dozeAfter: TimeInterval = 300
 
     /// How much of the right edge the nearby rail owns. Nothing on the map is drawn into it.
     private static let railColumn: CGFloat = 150
@@ -167,6 +179,13 @@ struct MapScreen: View {
               Double(still.approxMetres) <= Radar.releaseMetres
         else { return nil }
         return still
+    }
+
+    /// Something happened. Wakes the bear if it had nodded off.
+    private func stir() {
+        lastStirred = .now
+        guard dozing else { return }
+        withAnimation(Motion.surface) { dozing = false }
     }
 
     /// Rebuild XP and both streaks from what happened, plus the two things that leave no
@@ -415,7 +434,7 @@ struct MapScreen: View {
                 .contentShape(Rectangle())
                 .gesture(
                     DragGesture(minimumDistance: 4)
-                        .onChanged { camera.drag($0.translation) }
+                        .onChanged { stir(); camera.drag($0.translation) }
                         .onEnded { _ in camera.endDrag() }
                 )
                 // Pinch to zoom. Simultaneous rather than exclusive, because the two
@@ -430,7 +449,10 @@ struct MapScreen: View {
                 // Tap a bear to open their card; tap the street to put it away. Hit-tested
                 // here rather than on the map, because MapLibre's own recognisers are all
                 // switched off and its symbol layers cannot report a tap without them.
-                .onTapGesture { point in reveal(nearest: point) }
+                .onTapGesture { point in
+                    stir()
+                    reveal(nearest: point)
+                }
                 // Double tap to come in. Declared alongside the single tap rather than
                 // instead of it -- SwiftUI resolves the count, so a reveal still works.
                 .onTapGesture(count: 2) { withAnimation(Motion.surface) { camera.step(1) } }
@@ -460,6 +482,7 @@ struct MapScreen: View {
                 // threshold, so standing still is a genuine idle rather than a frozen
                 // walk frame -- the same rule every other bear on the map is drawn by.
                 phase: course == nil ? nil : walkPhase,
+                dozing: dozing,
                 glanceTowards: nearestPersonBearing,
                 // The direction you are actually walking. `PlayerPuck` holds the last one, so
                 // standing still leaves the bear pointed where it was going rather than
@@ -632,6 +655,26 @@ struct MapScreen: View {
         }
         #endif
         .task {
+            // Checked on a slow tick rather than with a timer that has to be cancelled and
+            // rescheduled every time somebody moves. Fifteen seconds is far finer than a
+            // five-minute threshold needs and costs nothing.
+            #if DEBUG
+            if DemoSeed.dozes {
+                try? await Task.sleep(for: .milliseconds(900))
+                withAnimation(Motion.surface) { dozing = true }
+                return
+            }
+            #endif
+
+            while !Task.isCancelled {
+                let asleep = Date.now.timeIntervalSince(lastStirred) > Self.dozeAfter
+                if asleep != dozing {
+                    withAnimation(Motion.surface) { dozing = asleep }
+                }
+                try? await Task.sleep(for: .seconds(15))
+            }
+        }
+        .task {
             // Ten a second, not sixty. A walk cycle wants eight to twelve frames a second
             // anyway, and the slight stagger of a low frame rate suits a drawn character
             // better than smooth interpolation would.
@@ -693,6 +736,7 @@ struct MapScreen: View {
         .onChange(of: me.first?.frozenDays) { _, _ in refreshProgress() }
         .onChange(of: me.first?.awardedXP) { _, _ in refreshProgress() }
         .onChange(of: course) { _, heading in
+            if heading != nil { stir() }
             camera.follow(course: heading)
         }
         .sheet(item: $openMemory) { memory in

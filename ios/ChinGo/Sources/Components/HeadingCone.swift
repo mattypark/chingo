@@ -45,10 +45,19 @@ struct HeadingCone: View {
                 )
             )
             .frame(width: reach * 1.5, height: reach)
-            // The ground plane. Same squash as the contact shadow, so the two agree about
-            // where the floor is.
-            .scaleEffect(y: 0.42, anchor: .bottom)
+            // **Turn first, then flatten.** The order is the whole correctness of this.
+            //
+            // SwiftUI applies modifiers outward, so writing the squash first means the wedge
+            // is flattened and *then* rotated — which spins an already-oval shape around the
+            // screen and points it somewhere that is not where it was asked to point. The
+            // bear turns in real 3D and was therefore right all along; the cone beside it was
+            // off by a growing amount the further from straight-ahead it got, which reads as
+            // the two disagreeing about which way you are facing.
+            //
+            // Rotating in ground space and squashing afterwards is what a projection actually
+            // is, and it makes the cone land under the bear's nose at every angle.
             .rotationEffect(.degrees(facing), anchor: .bottom)
+            .scaleEffect(y: 0.42, anchor: .bottom)
             .allowsHitTesting(false)
     }
 }

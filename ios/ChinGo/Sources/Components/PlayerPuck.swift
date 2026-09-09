@@ -39,6 +39,8 @@ struct PlayerPuck: View {
     /// Which step of the walk to draw, or nil to stand still. Comes from the same counter the
     /// other bears use, so the whole map bobs at one tempo.
     var phase: Int?
+    /// Whether the bear has given up waiting and gone to sleep. See `MapScreen.dozing`.
+    var dozing: Bool = false
     /// Screen-relative direction of the nearest person, or nil when nobody is about.
     ///
     /// Only consulted while standing still. Walking somewhere and craning at a stranger is
@@ -109,6 +111,12 @@ struct PlayerPuck: View {
         screenFacing + 180
     }
 
+    /// What the bear is doing. Walking beats dozing beats standing about.
+    private var motion: BearMotion {
+        if phase != nil { return .walking }
+        return dozing ? .sleeping : .idle
+    }
+
     /// Which way the bear is looking, in screen degrees, zero being up the screen.
     ///
     /// The plain answer, without the model's half turn. `worldFacing` adds 180 because the
@@ -160,7 +168,7 @@ struct PlayerPuck: View {
                 // where twenty of these would not.
                 BearScene(
                     accent: accent,
-                    motion: phase == nil ? .idle : .walking,
+                    motion: motion,
                     facing: worldFacing
                 )
                 // No lift. The scene now frames the bear with its feet on the bottom edge, so
@@ -169,6 +177,12 @@ struct PlayerPuck: View {
             }
             .frame(width: Self.bearHeight, height: Self.bearHeight, alignment: .bottom)
             .animation(.easeOut(duration: 0.18), value: turn)
+
+            if dozing {
+                SleepZs(tint: accent.signal)
+                    .offset(x: Self.bearHeight * 0.34, y: -Self.bearHeight * 0.30)
+                    .transition(.opacity)
+            }
 
             // Above the head, not under the feet.
             //

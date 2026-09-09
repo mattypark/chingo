@@ -35,7 +35,18 @@ struct BearScene: View {
     /// The parent the bear hangs off, so turning it does not fight the animation's own
     /// transforms on the model.
     @State private var turntable: Entity?
+    /// The camera, kept so the framing can change with the pose.
+    @State private var lens: Entity?
     @State private var failed = false
+
+    /// Where to stand the camera for a given pose.
+    ///
+    /// A sleeping bear is a different shape from a standing one — wider than it is tall and
+    /// down on the floor — so a camera framed to put a standing bear's feet on the bottom edge
+    /// cuts a lying one in half. Pulled back and dropped, for that pose only.
+    static func eye(for motion: BearMotion) -> SIMD3<Float> {
+        motion == .sleeping ? [0, 0.34, 3.3] : [0, 0.695, 2.6]
+    }
 
     /// Degrees about the vertical, as a quaternion.
     static func spin(_ degrees: Double) -> simd_quatf {
@@ -85,8 +96,9 @@ struct BearScene: View {
                     // With the camera centred on the bear instead, there was a band of empty
                     // world under its feet inside the view, which on the map put the whole
                     // bear above its own contact shadow. It read as floating, because it was.
-                    camera.position = [0, 0.695, 2.6]
+                    camera.position = BearScene.eye(for: motion)
                     content.add(camera)
+                    lens = camera
 
                     loaded = bear
                 } update: { _ in
@@ -94,6 +106,7 @@ struct BearScene: View {
                     BearAssets.tint(loaded, to: accent)
                     BearAssets.play(motion, on: loaded, hug: hug)
                     turntable?.orientation = BearScene.spin(facing)
+                    lens?.position = BearScene.eye(for: motion)
                 }
                 .realityViewCameraControls(.none)
             }

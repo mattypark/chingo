@@ -182,6 +182,14 @@ enum DemoSeed {
         return args[args.index(after: i)]
     }
 
+    /// `-doze` sends the bear straight to sleep, without the five-minute wait.
+    ///
+    /// The threshold is deliberately longer than anybody will sit in front of a screenshot
+    /// run, so the one state the sleep clip exists for is the one state that cannot be seen.
+    static var dozes: Bool {
+        ProcessInfo.processInfo.arguments.contains("-doze")
+    }
+
     /// `-walk 45` pretends you are walking on that bearing, in degrees.
     ///
     /// The simulator never moves, so `LocationService.course` is nil for the whole of every
