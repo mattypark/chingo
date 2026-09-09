@@ -32,10 +32,19 @@ struct HomeBar: View {
     /// How far through being drawn the bar is. `.complete` is a plain sticker.
     var drawn: Drawn = .complete
 
+    /// Where the finger is while it holds the bear, in global coordinates — nil the rest of
+    /// the time. The bar cannot draw the hug itself: it happens *outside* the slab, and a
+    /// sticker cannot spill past its own edge.
+    var onHug: (CGPoint?) -> Void = { _ in }
+
     var onProfile: () -> Void
     var onCatch: () -> Void
     var onCatchHold: () -> Void
     var onGlobe: () -> Void
+
+    /// When the finger went down on the bear, so a hold can be told from a tap.
+    @State private var hugStarted: Date?
+    @State private var hugging = false
 
     /// How far the catch button stands above the slab. Enough that it is unmistakably in
     /// front, little enough that it still reads as belonging to the bar rather than hovering
@@ -120,6 +129,29 @@ struct HomeBar: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
         .onTapGesture(perform: onProfile)
+        // Reported from a zero-distance drag rather than a long press with a location,
+        // because a long press does not give you one -- and the hug has to follow the finger,
+        // not just know that it arrived. The tap above still wins for a quick touch: a drag
+        // that never moves and ends fast is a tap, and this only starts hugging once the
+        // finger has been down long enough to mean it.
+        .gesture(
+            DragGesture(minimumDistance: 0, coordinateSpace: .global)
+                .onChanged { value in
+                    guard value.time.timeIntervalSince(hugStarted ?? value.time) > 0.22
+                            || hugging
+                    else {
+                        if hugStarted == nil { hugStarted = value.time }
+                        return
+                    }
+                    hugging = true
+                    onHug(value.location)
+                }
+                .onEnded { _ in
+                    hugStarted = nil
+                    hugging = false
+                    onHug(nil)
+                }
+        )
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel("You, level \(level)")
     }

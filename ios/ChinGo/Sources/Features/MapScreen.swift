@@ -32,6 +32,13 @@ struct MapScreen: View {
     /// Whether the bear has nodded off. See `Self.dozeAfter`.
     @State private var dozing = false
 
+    /// Where the finger is during a hug, and how hard it is being squeezed.
+    @State private var hugAt: CGPoint?
+    @State private var hugSqueeze: Double = 0
+    @State private var hugs = 0
+    /// Where the bear lives when it is not being hugged, so it has somewhere to drop back to.
+    @State private var hugHome = CGPoint(x: 60, y: 700)
+
     @State private var showGlobe = false
     /// How far through being drawn the map's own chrome is: gone while the globe is open,
     /// drawn back on the way out. Two pieces, and the home bar is the second so it is the
@@ -179,6 +186,38 @@ struct MapScreen: View {
               Double(still.approxMetres) <= Radar.releaseMetres
         else { return nil }
         return still
+    }
+
+    /// The bear comes out of the bar and follows the finger, or drops back into it.
+    ///
+    /// The squeeze is animated separately from the position: the bear should *arrive* at your
+    /// finger smoothly and *tighten* on its own beat, and driving both off one spring makes
+    /// the hug get harder the further you drag, which is not what a hug is.
+    private func hug(at point: CGPoint?) {
+        stir()
+
+        guard let point else {
+            withAnimation(Motion.dismiss) {
+                hugSqueeze = 0
+                hugAt = hugHome
+            }
+            // Cleared after it has landed, so it drops home rather than vanishing mid-air.
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(260))
+                if hugSqueeze == 0 { hugAt = nil }
+            }
+            return
+        }
+
+        if hugAt == nil {
+            hugHome = point
+            hugAt = point
+            hugs += 1
+            withAnimation(Motion.arrive) { hugSqueeze = 1 }
+        } else {
+            // Follows without a spring of its own. The finger is already the animation.
+            hugAt = point
+        }
     }
 
     /// Something happened. Wakes the bear if it had nodded off.
@@ -336,6 +375,9 @@ struct MapScreen: View {
         // is exactly what `.pick` is for -- `.arrive` was right while the card opened itself
         // at whoever walked into range, and that is no longer how it works.
         .feedback(.pick, on: reveals)
+        // The moment the bear comes off the bar. `.pick` because it is a thing being picked
+        // up, and because a hug that buzzed like a catch would spend the catch's budget.
+        .feedback(.pick, on: hugs)
         // Clears the card when the person it belongs to walks out of range, and only then.
         .onChange(of: revealed?.id) { _, next in
             if next == nil { revealedID = nil }
@@ -587,6 +629,11 @@ struct MapScreen: View {
                     .zIndex(1)
             }
 
+            // Above everything, because the bear climbing out of the bar has to cross the
+            // whole screen and every other layer here would clip it.
+            BearHug(at: hugAt, home: hugHome, hugs: hugs, squeeze: hugSqueeze)
+                .zIndex(3)
+
             if catchMenu {
                 RadialMenu(
                     title: state.canCatch ? "Catch someone" : "Nobody nearby yet",
@@ -699,6 +746,20 @@ struct MapScreen: View {
             case "streak": showStreak = true
             case "bears": showBears = true
             default: break
+            }
+
+            if DemoSeed.tour == "hug" {
+                // A finger, faked. simctl cannot hold and drag, and the whole of this
+                // interaction is a bear following one.
+                try? await Task.sleep(for: .milliseconds(1500))
+                hug(at: CGPoint(x: 96, y: 1_020))
+                for step in 0..<26 {
+                    try? await Task.sleep(for: .milliseconds(70))
+                    let t = Double(step) / 25
+                    hug(at: CGPoint(x: 96 + t * 150, y: 1_020 - t * 260))
+                }
+                try? await Task.sleep(for: .milliseconds(900))
+                hug(at: nil)
             }
 
             if DemoSeed.tour == "rail" {
@@ -990,6 +1051,7 @@ struct MapScreen: View {
             canCatch: state.canCatch,
             catchPulse: catchPulse,
             drawn: mapChrome.piece(1),
+            onHug: { point in hug(at: point) },
             onProfile: {
                 // Straight to the profile. A menu in front of your own profile is a step
                 // that exists only to show the menu.
