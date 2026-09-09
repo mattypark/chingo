@@ -256,6 +256,10 @@ struct MapScreen: View {
             wantsLapseIcon: identity.wantsLapseIcon
         )
 
+        // Re-booked every launch, so the three days count from the last time you were here
+        // rather than from whenever it was first scheduled.
+        Task { await LapseIcon.scheduleLonelyNote(wantsLapseIcon: identity.wantsLapseIcon) }
+
         guard identity.lastActiveDay != state.today else { return }
         identity.lastActiveDay = state.today
         try? context.save()

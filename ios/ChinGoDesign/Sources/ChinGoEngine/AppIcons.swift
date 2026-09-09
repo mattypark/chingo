@@ -50,6 +50,13 @@ public struct AppIcon: Identifiable, Equatable, Sendable {
         AppIcon(name: "AppIcon-Midnight", title: "Midnight", level: 6),
     ]
 
+    /// The faces the bear wears while you are away.
+    ///
+    /// Deliberately not in `all`: they are not a choice, they are something that happens to
+    /// you, and a picker offering "sad bear, day two" as a look somebody might want turns a
+    /// gentle nudge into a costume.
+    public static let lapse = ["AppIcon-Missing1", "AppIcon-Missing2", "AppIcon-Missing3"]
+
     /// Whether this one can be chosen yet.
     public func unlocked(atLevel level: Int) -> Bool { level >= self.level }
 

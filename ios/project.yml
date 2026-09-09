@@ -129,7 +129,7 @@ targets:
         #
         # INCLUDE_ALL_APPICON_ASSETS is what actually copies them; without it the catalogue
         # compiles only the primary and every alternate is missing at runtime.
-        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: AppIcon-Marmalade AppIcon-Dozer AppIcon-Midnight AppIcon-Penguin AppIcon-Panda
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: AppIcon-Marmalade AppIcon-Dozer AppIcon-Midnight AppIcon-Penguin AppIcon-Panda AppIcon-Missing1 AppIcon-Missing2 AppIcon-Missing3
         ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         ENABLE_USER_SCRIPT_SANDBOXING: YES

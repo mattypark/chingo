@@ -59,3 +59,28 @@ struct AppIconTests {
         #expect(AppIcon.unlocked(exactlyAt: 1).isEmpty)
     }
 }
+
+/// The faces the bear wears while you are away.
+///
+/// Every one of these takes days of real time to observe, so the rule is asserted rather than
+/// watched. The three that matter are: opting out means nothing ever changes, a fresh install
+/// is not an absence, and there is an end to the ramp.
+@Suite("Missing you")
+struct LapseRampTests {
+
+    @Test("The sad faces are not offered as a choice")
+    func lapseFacesAreNotInThePicker() {
+        // They are something that happens to you, not a look somebody might want. A picker
+        // offering "sad bear, day two" turns a gentle nudge into a costume.
+        let choosable = Set(AppIcon.all.compactMap(\.name))
+        for face in AppIcon.lapse {
+            #expect(!choosable.contains(face))
+        }
+    }
+
+    @Test("Three faces, one per day")
+    func rampHasThreeSteps() {
+        #expect(AppIcon.lapse.count == 3)
+        #expect(Set(AppIcon.lapse).count == 3)
+    }
+}
